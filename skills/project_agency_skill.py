@@ -44,6 +44,20 @@ skill = {
 ACTIVE_INTAKE_SESSION: Optional[Dict[str, Any]] = None
 
 
+def _archetype_to_platform(archetype: str) -> str:
+    if archetype == "web_application":
+        return "Responsive Web Application"
+    elif archetype == "rest_api":
+        return "REST API Microservice"
+    elif archetype == "gui_desktop":
+        return "Desktop Workstation Application"
+    elif archetype == "daemon_worker":
+        return "Background Daemon Service"
+    elif archetype == "cli_tool":
+        return "Command-Line Tool"
+    return "Desktop Workstation Application"
+
+
 def _resolve_target_project(cmd: str, prefer_web: bool = False) -> Optional[Dict[str, Any]]:
     """Context-aware project resolver preferring user named projects or recent projects."""
     projects = get_all_projects()
@@ -135,7 +149,7 @@ def execute(command: str) -> str:
             # Capture user's exact input as custom specification
             features = raw_cmd
 
-        platform = "Responsive Web Application" if archetype == "web_application" else "Desktop Workstation Application"
+        platform = _archetype_to_platform(archetype)
         custom_answers = {
             "core_features": features,
             "platform": platform,
@@ -415,7 +429,7 @@ def execute(command: str) -> str:
 
             if has_details:
                 # Direct intake with user's explicit details
-                platform = "Responsive Web Application" if archetype == "web_application" else "Desktop Workstation Application"
+                platform = _archetype_to_platform(archetype)
                 custom_answers = {
                     "core_features": raw_target,
                     "platform": platform,

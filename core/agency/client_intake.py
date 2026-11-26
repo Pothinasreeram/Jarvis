@@ -31,18 +31,35 @@ def detect_archetype(objective: str, platform_hint: str = "") -> str:
     Detect the project archetype based on client objectives and platform hints.
     Supported: 'web_application', 'rest_api', 'gui_desktop', 'daemon_worker', 'cli_tool'.
     """
-    combined = (objective + " " + platform_hint).lower()
-    if any(k in combined for k in [
+    obj_lower = objective.lower()
+    hint_lower = platform_hint.lower()
+    combined = obj_lower + " " + hint_lower
+
+    # 1. Explicit API / Backend checks on primary objective
+    if any(k in obj_lower for k in ["api", "rest", "fastapi", "flask", "endpoint", "backend", "web service", "microservice"]):
+        return "rest_api"
+    # 2. Web Application checks on primary objective
+    if any(k in obj_lower for k in [
         "website", "web site", "web app", "webapp", "web page", "webpage",
         "html", "css", "landing page", "portfolio", "store", "ecommerce",
-        "e-commerce", "blog", "web frontend", "front-end", "web"
+        "e-commerce", "blog", "web frontend", "front-end"
     ]):
+        return "web_application"
+    # 3. Desktop GUI checks on primary objective
+    if any(k in obj_lower for k in ["gui", "desktop", "customtkinter", "tkinter", "window", "dashboard"]):
+        return "gui_desktop"
+    # 4. Daemon checks on primary objective
+    if any(k in obj_lower for k in ["daemon", "background service", "watcher", "scheduler", "pinger"]):
+        return "daemon_worker"
+
+    # Fallback checks including platform hint
+    if any(k in combined for k in ["api", "rest", "fastapi", "flask", "endpoint"]):
+        return "rest_api"
+    if any(k in combined for k in ["website", "web site", "web app", "webapp", "html", "css", "landing page", "portfolio", "web"]):
         return "web_application"
     if any(k in combined for k in ["gui", "desktop", "customtkinter", "tkinter", "window", "dashboard"]):
         return "gui_desktop"
-    if any(k in combined for k in ["api", "rest", "fastapi", "flask", "endpoint", "backend", "web service", "http"]):
-        return "rest_api"
-    if any(k in combined for k in ["daemon", "service", "background", "watcher", "scheduler", "monitor", "pinger", "agent"]):
+    if any(k in combined for k in ["daemon", "service", "background"]):
         return "daemon_worker"
     return "cli_tool"
 

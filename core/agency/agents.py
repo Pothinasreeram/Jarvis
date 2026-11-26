@@ -157,8 +157,10 @@ class DeveloperAgent:
     def generate_models_code(project_name: str, objective: str = "", archetype: str = "cli_tool") -> str:
         prompt = (
             f"Generate Python domain models for project '{project_name}' ({objective}). "
-            f"Create a dataclass DomainRecord with id, title, category, status, metadata, created_at, "
-            f"and a validate() method. Include docstrings. Output ONLY valid Python code."
+            f"Create a dataclass DomainRecord with fields: title: str, category: str, id: Optional[int] = None, "
+            f"status: str = 'active', metadata: Dict[str, Any] = field(default_factory=dict), "
+            f"created_at: str = field(default_factory=lambda: datetime.now().isoformat()), "
+            f"and a validate() method. Define 'Item = DomainRecord' as an alias. Include docstrings. Output ONLY valid Python code."
         )
         system = "You are a Senior Python Engineer. Return ONLY python code in ```python ``` fences."
         llm_out = _call_llm(prompt, system)
@@ -166,6 +168,8 @@ class DeveloperAgent:
             code = _extract_python_code(llm_out)
             try:
                 ast.parse(code)
+                if "Item =" not in code and "DomainRecord" in code:
+                    code += "\n\n# Interoperability alias\nItem = DomainRecord\n"
                 return code
             except Exception:
                 pass
@@ -183,9 +187,9 @@ from typing import Optional, Dict, Any
 
 @dataclass
 class DomainRecord:
-    id: Optional[int]
     title: str
     category: str
+    id: Optional[int] = None
     status: str = "active"
     metadata: Dict[str, Any] = field(default_factory=dict)
     created_at: str = field(default_factory=lambda: datetime.now().isoformat())
@@ -206,6 +210,10 @@ class DomainRecord:
             "metadata": self.metadata,
             "created_at": self.created_at
         }}
+
+
+# Interoperability alias
+Item = DomainRecord
 '''
 
     @staticmethod
@@ -324,8 +332,14 @@ class DatabaseManager:
     @staticmethod
     def generate_service_code(project_name: str, objective: str = "", archetype: str = "cli_tool") -> str:
         prompt = (
-            f"Generate a Service Layer class ProjectService for '{project_name}' in Python. "
-            f"Provide create_item, list_items, export_to_csv, export_to_json. Output ONLY valid Python code."
+            f"Generate a Service Layer class ProjectService for '{project_name}' in Python.\n"
+            f"Import 'from src.models import DomainRecord, Item' and 'from src.database import DatabaseManager'.\n"
+            f"Do not import non-existent modules or external third-party packages.\n"
+            f"Provide create_item(self, title: str, category: str = 'General', metadata: Optional[Dict[str, Any]] = None) -> DomainRecord,\n"
+            f"list_items(self, category_filter: Optional[str] = None) -> List[DomainRecord],\n"
+            f"delete_item(self, record_id: int),\n"
+            f"export_to_csv(self, output_path: str) -> str, and export_to_json(self, output_path: str) -> str.\n"
+            f"Output ONLY valid Python code inside ```python ``` fences."
         )
         system = "You are a Senior Backend Engineer. Return ONLY valid python code in ```python ``` fences."
         llm_out = _call_llm(prompt, system)
@@ -333,7 +347,8 @@ class DatabaseManager:
             code = _extract_python_code(llm_out)
             try:
                 ast.parse(code)
-                return code
+                if "repositories" not in code and ("DomainRecord" in code or "Item" in code):
+                    return code
             except Exception:
                 pass
 
@@ -353,7 +368,7 @@ PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-from src.models import DomainRecord
+from src.models import DomainRecord, Item
 from src.database import DatabaseManager
 
 
@@ -361,9 +376,8 @@ class ProjectService:
     def __init__(self, db_manager: Optional[DatabaseManager] = None):
         self.db = db_manager or DatabaseManager()
 
-    def create_item(self, title: str, category: str, metadata: Optional[Dict[str, Any]] = None) -> DomainRecord:
+    def create_item(self, title: str, category: str = "General", metadata: Optional[Dict[str, Any]] = None) -> DomainRecord:
         record = DomainRecord(
-            id=None,
             title=title,
             category=category,
             metadata=metadata or {{}}
@@ -378,6 +392,9 @@ class ProjectService:
         if category_filter:
             return [i for i in items if i.category.lower() == category_filter.lower()]
         return items
+
+    def delete_item(self, record_id: int):
+        self.db.delete_record(record_id)
 
     def export_to_csv(self, output_path: str) -> str:
         items = self.list_items()
@@ -2082,9 +2099,14 @@ class QAAgent:
         if archetype == "web_application":
             return QAAgent.generate_web_test_suite(project_name, objective)
         prompt = (
-            f"Generate a Python unittest suite test_core.py for project '{project_name}' ({objective}). "
-            f"Test DomainRecord validation, DatabaseManager insertion, ProjectService filtering, "
-            f"and CSV/JSON export. Output ONLY valid Python code."
+            f"Generate a Python unittest suite test_core.py for project '{project_name}' ({objective}).\n"
+            f"IMPORTANT REQUIREMENTS:\n"
+            f"1. Add PROJECT_ROOT to sys.path: PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))\n"
+            f"2. Import ONLY from src: 'from src.models import DomainRecord, Item', 'from src.database import DatabaseManager', 'from src.service import ProjectService'.\n"
+            f"3. Do NOT import '{project_name}' directly.\n"
+            f"4. Use tempfile.mkdtemp() for isolated SQLite database in setUp/tearDown.\n"
+            f"5. Test DomainRecord validation, DatabaseManager insertion, ProjectService filtering, and CSV/JSON export.\n"
+            f"Output ONLY valid Python code inside ```python ``` fences."
         )
         system = "You are a Lead QA Automation Engineer. Return ONLY valid python code in ```python ``` fences."
         llm_out = _call_llm(prompt, system)
@@ -2092,7 +2114,8 @@ class QAAgent:
             code = _extract_python_code(llm_out)
             try:
                 ast.parse(code)
-                return code
+                if f"import {project_name}" not in code and "PROJECT_ROOT" in code and "from src." in code:
+                    return code
             except Exception:
                 pass
 
@@ -2113,7 +2136,7 @@ PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-from src.models import DomainRecord
+from src.models import DomainRecord, Item
 from src.database import DatabaseManager
 from src.service import ProjectService
 
@@ -2129,16 +2152,16 @@ class TestProjectCore(unittest.TestCase):
         shutil.rmtree(self.test_dir, ignore_errors=True)
 
     def test_model_validation_valid(self):
-        record = DomainRecord(id=None, title="Test Item", category="Work")
+        record = DomainRecord(title="Test Item", category="Work")
         self.assertTrue(record.validate())
 
     def test_model_validation_invalid_title(self):
-        record = DomainRecord(id=None, title="", category="Work")
+        record = DomainRecord(title="", category="Work")
         with self.assertRaises(ValueError):
             record.validate()
 
     def test_database_insert_and_retrieve(self):
-        record = DomainRecord(id=None, title="Task Alpha", category="Development")
+        record = DomainRecord(title="Task Alpha", category="Development")
         new_id = self.db.insert_record(record)
         self.assertGreater(new_id, 0)
 
