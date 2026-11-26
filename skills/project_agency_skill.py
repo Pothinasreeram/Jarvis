@@ -59,24 +59,46 @@ def _archetype_to_platform(archetype: str) -> str:
 
 
 def _resolve_target_project(cmd: str, prefer_web: bool = False) -> Optional[Dict[str, Any]]:
-    """Context-aware project resolver preferring user named projects or recent projects."""
+    """Context-aware project resolver preferring user named projects or recent projects with existing files."""
     projects = get_all_projects()
     if not projects:
         return None
 
-    # 1. Exact or partial match with project name in command
+    generic_terms = {"website", "web", "app", "application", "project", "server", "api", "tool", "site"}
+
+    # If prefer_web and command is a generic launch/preview directive, pick the most recent valid web project
+    is_generic_web_cmd = any(cmd.strip() == phrase for phrase in [
+        "launch website", "open website", "run website", "preview website", "start website", "preview project", "view website",
+        "stop website", "kill website", "close website", "shutdown website"
+    ])
+    if prefer_web and is_generic_web_cmd:
+        for p in projects:
+            root = p.get("root_dir", "")
+            if os.path.exists(os.path.join(root, "app.py")) or os.path.exists(os.path.join(root, "templates", "index.html")):
+                return p
+
+    # 1. Look for specific project names (ignoring pure generic terms and checking on-disk existence)
     for p in projects:
-        clean_name = p["name"].replace("_", " ").lower()
-        if clean_name in cmd or p["name"].lower() in cmd:
-            return p
+        clean_name = p["name"].replace("_", " ").lower().strip()
+        raw_name = p["name"].lower().strip()
+        if clean_name in generic_terms or raw_name in generic_terms:
+            continue
+        if clean_name in cmd or raw_name in cmd:
+            root = p.get("root_dir", "")
+            if os.path.exists(root):
+                return p
 
     # 2. Prefer active web application if requested
     if prefer_web:
-        web_p = next((p for p in projects if os.path.exists(os.path.join(p["root_dir"], "templates", "index.html")) or os.path.exists(os.path.join(p["root_dir"], "app.py"))), None)
+        web_p = next((p for p in projects if os.path.exists(os.path.join(p.get("root_dir", ""), "templates", "index.html")) or os.path.exists(os.path.join(p.get("root_dir", ""), "app.py"))), None)
         if web_p:
             return web_p
 
-    # 3. Default to the most recently updated project (ordered DESC)
+    # 3. Default to the most recently updated project with an existing root directory
+    for p in projects:
+        if os.path.exists(p.get("root_dir", "")):
+            return p
+
     return projects[0]
 
 
@@ -455,7 +477,7 @@ def execute(command: str) -> str:
                 return res.get("message", "Test build encountered an issue during sprint execution.")
 
             # Check if user already provided detailed requirements in their command
-            has_details = len(raw_target) > 55 or any(w in cmd for w in ["with", "having", "dark theme", "gallery", "booking", "database", "portfolio", "store", "api", "website", "storytelling", "story"])
+            has_details = len(raw_target) > 55 or any(w in cmd for w in ["with", "having", "dark theme", "gallery", "booking", "database", "portfolio", "store", "api", "storytelling"])
 
             if has_details:
                 # Direct intake with user's explicit details
