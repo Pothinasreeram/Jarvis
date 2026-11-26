@@ -921,6 +921,9 @@ if __name__ == "__main__":
     <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
+    <!-- Scroll-Driven Progress Indicator (modern-web-guidance) -->
+    <div id="scrollProgress" class="scroll-progress-bar" aria-hidden="true"></div>
+
     <!-- Navigation Bar -->
     <header class="navbar">
         <div class="nav-container">
@@ -929,6 +932,7 @@ if __name__ == "__main__":
                 <span class="logo-text">{title_display}</span>
             </a>
             <nav class="nav-links">
+                <a href="#story">Story</a>
                 <a href="#features">Features</a>
                 <a href="#about">About</a>
                 <a href="#contact" class="btn-nav">Contact Us</a>
@@ -944,9 +948,43 @@ if __name__ == "__main__":
                 <h1 class="hero-title">{title_display}</h1>
                 <p class="hero-subtitle">{obj_display}</p>
                 <div class="hero-actions">
-                    <a href="#features" class="btn btn-primary">Explore Platform</a>
+                    <a href="#story" class="btn btn-primary">Read Story</a>
                     <button type="button" id="openModalBtn" class="btn btn-outline">&#x26A1; Direct Inquiry</button>
                     <a href="#contact" class="btn btn-outline">Get in Touch</a>
+                </div>
+            </div>
+        </section>
+
+        <!-- Story Chronicles Section -->
+        <section id="story" class="section story-section">
+            <div class="section-container">
+                <div class="section-header">
+                    <span class="section-tag">NARRATIVE CHRONICLES</span>
+                    <h2 class="section-title">The Unfolding Saga</h2>
+                    <p class="section-subtitle">Scroll through the narrative chapters crafted with immersive scrollytelling depth.</p>
+                </div>
+                <div class="story-timeline">
+                    <article class="story-chapter">
+                        <span class="chapter-number">01</span>
+                        <div class="chapter-content">
+                            <h3 class="chapter-title">The Whispers of Genesis</h3>
+                            <p class="chapter-text">In an age before machines, the weavers of history etched the first laws into stone. A lone guardian sets forth into uncharted lands with nothing but faith and conviction.</p>
+                        </div>
+                    </article>
+                    <article class="story-chapter">
+                        <span class="chapter-number">02</span>
+                        <div class="chapter-content">
+                            <h3 class="chapter-title">The Crucible of Resolve</h3>
+                            <p class="chapter-text">Shadows descended upon the citadel as ancient factions clashed. Only through unwavering unity and courage could the flame of truth be rekindled.</p>
+                        </div>
+                    </article>
+                    <article class="story-chapter">
+                        <span class="chapter-number">03</span>
+                        <div class="chapter-content">
+                            <h3 class="chapter-title">The Crown of the Dawn</h3>
+                            <p class="chapter-text">With the breaking of the morning sun over the horizon, peace was restored to the realm, forever immortalized in song, legend, and memory.</p>
+                        </div>
+                    </article>
                 </div>
             </div>
         </section>
@@ -1243,6 +1281,80 @@ body {
     font-family: var(--font-stack);
     line-height: 1.6;
     overflow-x: hidden;
+}
+
+/* Scroll-Driven Progress Indicator (modern-web-guidance: scroll-progress-indicator) */
+#scrollProgress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 4px;
+    background: linear-gradient(90deg, var(--accent), #f59e0b, #ec4899);
+    z-index: 1000;
+    transform-origin: 0 50%;
+    transform: scaleX(0);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    @supports ((animation-timeline: scroll())) {
+        @keyframes grow-progress {
+            from { transform: scaleX(0); }
+            to { transform: scaleX(1); }
+        }
+        #scrollProgress {
+            animation: grow-progress auto linear;
+            animation-timeline: scroll();
+        }
+    }
+}
+
+/* Scrollytelling Narrative Timeline */
+.story-timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    max-width: 850px;
+    margin: 36px auto 0;
+    position: relative;
+    padding-left: 24px;
+    border-left: 2px solid rgba(0, 240, 255, 0.25);
+}
+
+.story-chapter {
+    display: flex;
+    gap: 24px;
+    background: var(--bg-card);
+    padding: 24px 28px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-color);
+    backdrop-filter: blur(8px);
+    transition: var(--transition);
+}
+
+.story-chapter:hover {
+    border-color: var(--border-hover);
+    transform: translateY(-4px);
+    box-shadow: 0 10px 30px rgba(0, 240, 255, 0.12);
+}
+
+.chapter-number {
+    font-size: 2rem;
+    font-weight: 800;
+    color: var(--accent);
+    line-height: 1;
+}
+
+.chapter-title {
+    font-size: 1.35rem;
+    color: var(--text-primary);
+    margin-bottom: 8px;
+    font-family: Georgia, serif;
+}
+
+.chapter-text {
+    color: var(--text-secondary);
+    line-height: 1.7;
 }
 
 /* Navigation */
@@ -1677,6 +1789,20 @@ dialog.native-dialog::backdrop {
     def generate_web_js(project_name: str, objective: str = "") -> str:
         return '''// J.A.R.V.I.S. Client Controller
 document.addEventListener("DOMContentLoaded", () => {
+    // 0. Modern Scroll Progress Indicator Fallback (modern-web-guidance)
+    if (!CSS.supports('animation-timeline', 'scroll()')) {
+        const progress = document.getElementById("scrollProgress");
+        if (progress) {
+            window.addEventListener('scroll', () => {
+                const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+                if (scrollable > 0) {
+                    const ratio = Math.min(1, Math.max(0, window.scrollY / scrollable));
+                    progress.style.transform = `scaleX(${ratio})`;
+                }
+            }, { passive: true });
+        }
+    }
+
     // 1. Toast Notification Helper
     function showToast(message, isError = false) {
         const container = document.getElementById("toastContainer");
